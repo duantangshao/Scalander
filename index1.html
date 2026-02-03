@@ -1,0 +1,1557 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Calendar Ultimate (iOS Style)</title>
+
+  <!-- Firebase (Web CDN / compat) -->
+  <!-- ✅ 你要用“登录 + 云端备份/还原”，就必须填下面 JS 里的 firebaseConfig -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+
+  <style>
+:root{
+  --bg-body:#F2F2F7;
+  --bg-surface:#FFFFFF;
+  --primary:#007AFF;
+  --text-main:#1C1C1E;
+  --text-sub:#8E8E93;
+  --border:#E5E5EA;
+
+  --urgent-bg:#FFECEC; --urgent-border:#FF3B30;
+  --imp-bg:#FFF4E5;    --imp-border:#FF9500;
+
+  --c-blue:#E1F0FF;   --c-blue-t:#004080;
+  --c-green:#E3F9E5;  --c-green-t:#0C511B;
+  --c-red:#FFEBEA;    --c-red-t:#8A1B14;
+  --c-orange:#FFF4D6; --c-orange-t:#7A4F01;
+  --c-purple:#F2E6FF; --c-purple-t:#481A7F;
+  --c-gray:#F2F2F7;   --c-gray-t:#333333;
+
+  --radius-lg:18px;
+  --shadow-card:0 4px 24px rgba(0,0,0,0.06);
+  --font:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+
+  --tap:44px;
+}
+
+/* ===== Base ===== */
+*{ box-sizing:border-box; }
+html,body{ height:100%; }
+body{
+  font-family:var(--font);
+  background:var(--bg-body);
+  margin:0;
+  padding:24px;
+  color:var(--text-main);
+  display:flex;
+  gap:20px;
+  height:100vh;
+  overflow:hidden;
+}
+
+button,input,select{
+  font-family:inherit;
+  font-size:inherit;
+}
+button{ -webkit-tap-highlight-color:transparent; }
+
+/* Reduce delayed/ghost click on iOS/WebView */
+.menu-item, .btn, .nav-btn{ touch-action: manipulation; }
+
+/* ===== Layout ===== */
+main{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  background:var(--bg-surface);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-card);
+  overflow:hidden;
+  min-width:0;
+}
+aside{
+  width:280px;
+  min-width:280px;
+  flex-shrink:0;
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+
+/* ===== Header ===== */
+header{
+  padding:16px 24px;
+  border-bottom:1px solid var(--border);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+.header-nav{
+  display:flex;
+  gap:12px;
+  align-items:center;
+}
+.nav-btn{
+  background:#fff;
+  border:1px solid var(--border);
+  width:32px;height:32px;
+  border-radius:50%;
+  cursor:pointer;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  user-select:none;
+  transition:transform .06s ease, background .12s ease;
+}
+.nav-btn:active{ transform:scale(0.98); background:#f7f7fb; }
+
+h1{
+  font-size:1.3rem;
+  font-weight:800;
+  margin:0;
+  width:220px;
+  text-align:center;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.header-right{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.view-controls{
+  background:#EFEFF4;
+  padding:4px;
+  border-radius:10px;
+  display:flex;
+  gap:2px;
+}
+.view-btn{
+  border:none;
+  background:transparent;
+  padding:6px 14px;
+  border-radius:7px;
+  font-size:.85rem;
+  cursor:pointer;
+  font-weight:700;
+  color:#444;
+}
+.view-btn.active{
+  background:#fff;
+  box-shadow:0 2px 5px rgba(0,0,0,0.08);
+  color:#111;
+}
+
+/* ===== Tools Menu ===== */
+#toolsMenu{
+  position:fixed;
+  right:24px;
+  top:76px;
+  width:220px;
+  background:rgba(255,255,255,0.95);
+  border:1px solid rgba(229,229,234,0.95);
+  border-radius:14px;
+  box-shadow:0 22px 60px rgba(0,0,0,0.18);
+  display:none;
+  overflow:hidden;
+  z-index:5500;
+  backdrop-filter:blur(10px);
+}
+.menu-item{
+  width:100%;
+  border:none;
+  background:transparent;
+  padding:12px 14px;
+  text-align:left;
+  font-weight:800;
+  cursor:pointer;
+}
+.menu-item:hover{ background:#F2F2F7; }
+.menu-item:active{ background:#EDEDF3; }
+.menu-sep{
+  height:1px;
+  background: rgba(229,229,234,0.95);
+  margin: 6px 10px;
+}
+.menu-version{
+  padding:10px 14px;
+  font-size:12px;
+  color:#6b6b6f;
+  font-weight:700;
+}
+.menu-hint{
+  font-size:0.72rem;
+  color:#8E8E93;
+  padding:8px 14px 10px 14px;
+  line-height:1.35;
+}
+
+.menu-account{
+  padding:12px 14px;
+  font-size:12px;
+  color:#1C1C1E;
+  font-weight:800;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* Cloud op status (Backup/Restore) */
+.menu-status{
+  padding:8px 14px 10px 14px;
+  font-size:12px;
+  color:#6b6b6f;
+  font-weight:800;
+  line-height:1.3;
+  display:none;
+}
+.menu-status[data-state="working"]{ color: var(--primary); }
+.menu-status[data-state="success"]{ color: #1b7f34; }
+.menu-status[data-state="error"]{ color: #b42318; }
+
+.menu-status[data-state="working"]::before{
+  content:"";
+  display:inline-block;
+  width:10px;height:10px;
+  margin-right:8px;
+  border-radius:50%;
+  border:2px solid rgba(0,122,255,0.35);
+  border-top-color: rgba(0,122,255,1);
+  vertical-align:-1px;
+  animation:spin .8s linear infinite;
+}
+@keyframes spin{ from{ transform:rotate(0deg); } to{ transform:rotate(360deg); } }
+
+/* ===== Calendar ===== */
+.calendar-body{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+
+/* week header row */
+.week-header{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+  background:#FAFAFA;
+}
+.week-header div{
+  text-align:center;
+  font-size:.8rem;
+  font-weight:800;
+  color:var(--text-sub);
+}
+
+/* grid */
+.days-grid{
+  flex:1;
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  min-height:0;
+}
+.day-cell{
+  border-right:1px solid var(--border);
+  border-bottom:1px solid var(--border);
+  padding:6px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  overflow:hidden;
+  min-height:0;
+  background:#fff;
+}
+.days-grid .day-cell:nth-child(7n){ border-right:none; }
+.day-cell.today{ background:rgba(0,122,255,0.05); }
+.day-cell.past-day{ background:rgba(142,142,147,0.06); }
+.day-cell.past-day .date-num{ color:#777; }
+
+.day-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  position:relative;
+  z-index:3;
+}
+.date-num{
+  font-weight:900;
+  font-size:.85rem;
+  letter-spacing:.2px;
+}
+
+/* today date badge */
+.calendar-body:not(.week-mode) .day-cell.today .date-num{
+  background: var(--primary);
+  color: #fff;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.calendar-body.week-mode .day-cell.today .date-num{
+  background: var(--primary);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* events list inside each cell */
+.events-container{
+  flex:1;
+  overflow:auto;
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-height:0;
+  padding-right:2px;
+  position:relative;
+}
+.event-chip{
+  height:26px;
+  padding:0 8px;
+  border-radius:7px;
+  font-size:.75rem;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  white-space:nowrap;
+  overflow:hidden;
+  cursor:pointer;
+  border:1px solid rgba(0,0,0,0.02);
+  position:relative;
+  z-index:2;
+}
+.event-chip strong{
+  font-weight:900;
+  margin-right:2px;
+}
+.evt-title{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+/* colors */
+.bg-blue{ background:var(--c-blue); color:var(--c-blue-t); }
+.bg-green{ background:var(--c-green); color:var(--c-green-t); }
+.bg-red{ background:var(--c-red); color:var(--c-red-t); }
+.bg-orange{ background:var(--c-orange); color:var(--c-orange-t); }
+.bg-purple{ background:var(--c-purple); color:var(--c-purple-t); }
+.bg-gray{ background:var(--c-gray); color:var(--c-gray-t); }
+
+.event-chip.is-done{
+  opacity:.52;
+  filter:grayscale(.35);
+}
+
+/* ===== Week Mode tweaks (optional) ===== */
+.calendar-body.week-mode .days-grid{
+  grid-template-columns:repeat(1,1fr);
+}
+.calendar-body.week-mode .week-header{
+  display:none;
+}
+.calendar-body.week-mode .day-cell{
+  border-right:none;
+}
+
+/* ===== Sidebar ===== */
+.search-wrap{ width:100%; }
+.search-wrap .btn{ width:100%; }
+
+.side-module{
+  background:var(--bg-surface);
+  border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-card);
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  min-height:0;
+}
+.mod-urgent .module-header{
+  background:var(--urgent-bg);
+  color:var(--urgent-border);
+}
+.mod-imp .module-header{
+  background:var(--imp-bg);
+  color:var(--imp-border);
+}
+.mod-today .module-header{
+  background:var(--c-blue);
+  color:var(--c-blue-t);
+}
+.module-header{
+  padding:12px 16px;
+  font-size:.8rem;
+  font-weight:900;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  letter-spacing:.6px;
+  text-transform:uppercase;
+}
+.module-list{
+  padding:12px;
+  overflow:auto;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  min-height:0;
+}
+
+/* Sidebar cards */
+.side-card{
+  background:#fff;
+  border-radius:12px;
+  padding:10px 10px;
+  border-left:4px solid transparent;
+  cursor:pointer;
+  box-shadow:0 2px 10px rgba(0,0,0,0.05);
+  transition:transform .06s ease, box-shadow .12s ease;
+}
+.side-card:hover{
+  transform:translateY(-1px);
+  box-shadow:0 6px 18px rgba(0,0,0,0.08);
+}
+.mod-urgent .side-card{ border-left-color:var(--urgent-border); }
+.mod-imp .side-card{ border-left-color:var(--imp-border); }
+.mod-today .side-card{ border-left-color:var(--primary); }
+
+.sc-row{
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  align-items:center;
+}
+.sc-title{
+  font-weight:800;
+  font-size:.86rem;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.sc-time{
+  font-size:.75rem;
+  font-weight:900;
+  color:var(--primary);
+  flex-shrink:0;
+}
+.sc-date{
+  font-size:.72rem;
+  color:#8b8b90;
+  margin-top:4px;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+/* ===== Modal ===== */
+.modal-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.32);
+  display:none;
+  justify-content:center;
+  align-items:center;
+  z-index:7000;
+  backdrop-filter:blur(3px);
+}
+
+.modal{
+  background:#fff;
+  border-radius:24px;
+  width:420px;
+  max-height:85vh;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+  box-shadow:0 25px 70px rgba(0,0,0,0.22);
+  border:1px solid rgba(229,229,234,0.9);
+}
+
+.modal-inner{
+  padding:22px;
+  overflow:auto;
+}
+
+.modal-inner h2{
+  margin:0 0 14px 0;
+  font-weight:900;
+}
+
+.modal-btns{
+  padding:14px 22px;
+  border-top:1px solid var(--border);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+}
+
+/* ===== Form ===== */
+.form-group{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  margin:12px 0;
+}
+.form-group label{
+  font-size:.78rem;
+  font-weight:900;
+  color:#555;
+  letter-spacing:.2px;
+}
+.form-group input[type="text"],
+.form-group input[type="email"],
+.form-group input[type="password"],
+.form-group select{
+  height:44px;
+  border-radius:12px;
+  border:1px solid var(--border);
+  background:#fff;
+  padding:0 12px;
+  font-weight:700;
+  outline:none;
+}
+.form-group input:focus,
+.form-group select:focus{
+  border-color:rgba(0,122,255,0.5);
+  box-shadow:0 0 0 3px rgba(0,122,255,0.12);
+}
+
+/* grid for inputs */
+.form-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+/* ===== Priority segmented ===== */
+.prio-seg{
+  display:flex;
+  background:#EFEFF4;
+  border-radius:12px;
+  padding:4px;
+  gap:4px;
+}
+.prio-opt{
+  flex:1;
+  text-align:center;
+  padding:10px 8px;
+  border-radius:10px;
+  font-weight:900;
+  font-size:.82rem;
+  cursor:pointer;
+  user-select:none;
+  color:#444;
+  background:transparent;
+}
+.prio-opt.selected{
+  background:#fff;
+  box-shadow:0 2px 8px rgba(0,0,0,0.08);
+}
+.prio-opt.selected.p-urgent{ color:var(--urgent-border); }
+.prio-opt.selected.p-imp{ color:var(--imp-border); }
+.prio-opt.selected.p-norm{ color:#222; }
+.prio-opt.selected.p-done{ color:#777; }
+
+/* ===== Color picker row ===== */
+.color-row{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  flex-wrap:wrap;
+}
+.c-circle{
+  width:26px;height:26px;
+  border-radius:50%;
+  cursor:pointer;
+  border:2px solid rgba(0,0,0,0.06);
+  box-shadow:0 2px 10px rgba(0,0,0,0.06);
+}
+.c-circle.selected{
+  outline:3px solid rgba(0,122,255,0.22);
+  border-color:rgba(0,122,255,0.35);
+}
+
+/* ===== Emoji grid ===== */
+.emoji-grid{
+  display:grid;
+  grid-template-columns:repeat(8, 1fr);
+  gap:8px;
+}
+.emoji-item{
+  height:36px;
+  border-radius:12px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  background:#F2F2F7;
+  font-size:18px;
+  user-select:none;
+}
+.emoji-item:hover{ background:#EDEDF3; }
+.emoji-item.selected{
+  background:#fff;
+  box-shadow:0 2px 12px rgba(0,0,0,0.10);
+  border:1px solid rgba(0,122,255,0.25);
+}
+
+/* ===== Buttons ===== */
+.btn{
+  padding:10px 18px;
+  border-radius:12px;
+  font-weight:900;
+  border:none;
+  cursor:pointer;
+}
+.btn-save{ background:var(--primary); color:#fff; }
+.btn-cancel{ background:#F2F2F7; color:#444; }
+.btn-del{ background:rgba(255,59,48,0.12); color:#FF3B30; }
+.btn:active{ transform:scale(0.99); }
+
+/* ===== Tooltip ===== */
+#tooltip{
+  position:fixed;
+  background:#fff;
+  padding:10px 12px;
+  border-radius:12px;
+  box-shadow:0 10px 36px rgba(0,0,0,0.20);
+  font-size:.76rem;
+  display:none;
+  z-index:3000;
+  max-width:240px;
+}
+#tooltip h4{
+  margin:0 0 6px 0;
+  font-size:.86rem;
+  font-weight:900;
+}
+#tooltip p{
+  margin:4px 0;
+  color:#444;
+}
+
+/* ===== Search results container ===== */
+.search-results{
+  max-height:44vh;
+  overflow:auto;
+  padding-right:2px;
+}
+
+/* ===== iOS Time Picker ===== */
+.picker-overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,0.35);
+  display:none;
+  align-items:flex-end;
+  justify-content:center;
+  z-index:9000;
+  backdrop-filter:blur(3px);
+}
+.picker-sheet{
+  width:min(520px, 100vw);
+  background:rgba(255,255,255,0.92);
+  border-top-left-radius:18px;
+  border-top-right-radius:18px;
+  box-shadow:0 -18px 60px rgba(0,0,0,0.20);
+  border:1px solid rgba(229,229,234,0.9);
+  overflow:hidden;
+}
+.picker-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 14px;
+  border-bottom:1px solid rgba(229,229,234,0.8);
+}
+.picker-btn-close,
+.picker-btn-done{
+  border:none;
+  background:transparent;
+  font-weight:900;
+  cursor:pointer;
+  padding:8px 10px;
+  border-radius:10px;
+}
+.picker-btn-done{ color:var(--primary); }
+.picker-btn-close{ color:#555; }
+
+.picker-wheel-container{
+  position:relative;
+  height:260px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:14px;
+  padding:10px 0 18px;
+}
+.picker-highlight{ display:none; }
+.picker-col{
+  width:110px;
+  height:220px;
+  overflow-y:auto;
+  scroll-snap-type:y mandatory;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
+.picker-col::-webkit-scrollbar{ width:0; height:0; }
+.picker-colon{
+  font-weight:900;
+  font-size:22px;
+  color:#666;
+}
+.picker-item{
+  height:40px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:900;
+  font-size:22px;
+  color:#777;
+  scroll-snap-align:center;
+}
+.picker-item.active{ color:#111; }
+.picker-spacer{ height:40px; }
+
+/* time trigger button inside form */
+.time-trigger-btn{
+  height:44px;
+  width:100%;
+  border-radius:12px;
+  border:1px solid var(--border);
+  background:#fff;
+  cursor:pointer;
+  font-weight:900;
+}
+.time-trigger-btn:active{ background:#F2F2F7; }
+
+/* ===== Misc ===== */
+.past-day .event-chip{ opacity:0.6; }
+
+/* =========================================================
+   📱 Mobile Responsive
+   ========================================================= */
+@media (max-width: 900px){
+  body{
+    flex-direction:column;
+    height:auto;
+    overflow:auto;
+    padding:12px;
+    gap:12px;
+  }
+  aside{
+    width:100%;
+    min-width:0;
+    order:2;
+  }
+  main{
+    width:100%;
+    order:1;
+  }
+  header{
+    padding:12px 14px;
+    flex-wrap:wrap;
+    gap:10px;
+  }
+  h1{
+    width:auto;
+    flex:1;
+    font-size:1.1rem;
+  }
+  .modal{
+    width:calc(100vw - 24px);
+    max-height:90vh;
+  }
+  #toolsMenu{
+    right:12px;
+    top:64px;
+  }
+  .emoji-grid{ grid-template-columns:repeat(10, 1fr); }
+}
+
+/* ===== iOS-style modal (custom alert/confirm) ===== */
+.ios-modal{position:fixed;inset:0;z-index:99999;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+.ios-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.35);backdrop-filter:blur(8px)}
+.ios-sheet{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(320px,calc(100vw - 40px));background:rgba(255,255,255,.92);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden}
+.ios-title{padding:18px 18px 6px;font-weight:700;font-size:17px;text-align:center;color:#111}
+.ios-msg{padding:0 18px 18px;font-size:14px;line-height:1.45;text-align:center;color:rgba(0,0,0,.72);white-space:pre-line}
+.ios-actions{display:grid;grid-auto-flow:column;border-top:1px solid rgba(0,0,0,.12)}
+.ios-btn{border:0;background:transparent;padding:14px 12px;font-size:17px;cursor:pointer;color:#007AFF}
+.ios-btn + .ios-btn{border-left:1px solid rgba(0,0,0,.12)}
+.ios-btn.destructive{color:#FF3B30}
+.ios-btn.bold{font-weight:700}
+@media (prefers-reduced-transparency: reduce){
+  .ios-sheet{background:#fff}
+  .ios-backdrop{backdrop-filter:none}
+}
+
+/* iOS date picker mini calendar */
+.dp-dow{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:4px;
+  font-size:0.75rem;
+  color:var(--text-sub);
+  text-align:center;
+  font-weight:900;
+  margin-bottom:6px;
+}
+.dp-grid{
+  display:grid;
+  grid-template-columns:repeat(7,1fr);
+  gap:6px;
+}
+.dp-day{
+  height:38px;
+  border-radius:10px;
+  border:1px solid var(--border);
+  background:var(--bg-surface);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:900;
+  cursor:pointer;
+}
+.dp-day.other{ opacity:0.35; }
+.dp-day.sel{ outline:2px solid var(--primary); border-color:transparent; }
+.dp-day.today{ box-shadow:0 0 0 2px rgba(0,122,255,0.18) inset; }
+
+/* month period bars */
+.days-grid{ position:relative; }
+.day-cell{ position:relative; }
+.date-num{ position:relative; z-index:6; }
+/* Dedicated spacer between header and events so period bars never overlap the date number */
+.period-layer{ height:0; flex:0 0 auto; }
+.period-bar{
+  z-index:1;
+  height:18px;
+  border-radius:9px;
+  font-size:0.72rem;
+  font-weight:900;
+  display:flex;
+  align-items:center;
+  padding:0 8px;
+  white-space:nowrap;
+  overflow:hidden;
+  pointer-events:auto;
+  cursor:pointer;
+  margin:0; /* fix: avoid absolute-margin overlap */
+}
+.period-bar .pb-title{ overflow:hidden; text-overflow:ellipsis; }
+
+/* event modal rows */
+.form-row{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+.switch-row{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:10px 0;
+  font-weight:900;
+  color:#333;
+}
+.switch-row input{
+  width:18px; height:18px;
+}
+
+/* extra colors */
+.bg-teal{ background: var(--c-blue); }
+.bg-pink{ background: #FFE6F0; }
+.bg-yellow{ background: #FFF8CC; }
+.bg-indigo{ background: #E8E6FF; }
+.bg-brown{ background: #F3E7D3; }
+
+.c-circle.bg-teal{ background:#34C75922; border:1px solid #34C75955; }
+.c-circle.bg-pink{ background:#FF2D5522; border:1px solid #FF2D5555; }
+.c-circle.bg-yellow{ background:#FFD60A22; border:1px solid #FFD60A55; }
+.c-circle.bg-indigo{ background:#5856D622; border:1px solid #5856D655; }
+.c-circle.bg-brown{ background:#A2845E22; border:1px solid #A2845E55; }
+
+.event-chip.bg-teal{ background:#E6FFF2; color:#0C511B; }
+.event-chip.bg-pink{ background:#FFE6F0; color:#8A1B14; }
+.event-chip.bg-yellow{ background:#FFF8CC; color:#7A4F01; }
+.event-chip.bg-indigo{ background:#E8E6FF; color:#481A7F; }
+.event-chip.bg-brown{ background:#F3E7D3; color:#7A4F01; }
+
+.period-bar.bg-teal{ background:#E6FFF2; color:#0C511B; }
+.period-bar.bg-pink{ background:#FFE6F0; color:#8A1B14; }
+.period-bar.bg-yellow{ background:#FFF8CC; color:#7A4F01; }
+.period-bar.bg-indigo{ background:#E8E6FF; color:#481A7F; }
+.period-bar.bg-brown{ background:#F3E7D3; color:#7A4F01; }
+
+/* Align priority height with text input */
+.prio-seg{
+  height:44px;
+  align-items:center;
+}
+.prio-opt{
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+/* Fix: align priority selector height with input */
+.form-row .prio-seg{
+  height:44px;
+  padding:2px;
+  box-sizing:border-box;
+  align-items:stretch;
+}
+.form-row .prio-opt{
+  flex:1;
+  height:100%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+.bg-cyan{ background:#E0F7FA; }
+.bg-lime{ background:#F1F8E9; }
+.bg-slate{ background:#ECEFF1; }
+.bg-peach{ background:#FFEFE6; }
+
+.c-circle.bg-cyan{ background:#5AC8FA22; border:1px solid #5AC8FA55; }
+.c-circle.bg-lime{ background:#34C75922; border:1px solid #34C75955; }
+.c-circle.bg-slate{ background:#8E8E9322; border:1px solid #8E8E9355; }
+.c-circle.bg-peach{ background:#FF950022; border:1px solid #FF950055; }
+
+.event-chip.bg-cyan{ background:#E0F7FA; color:#004080; }
+.event-chip.bg-lime{ background:#F1F8E9; color:#0C511B; }
+.event-chip.bg-slate{ background:#ECEFF1; color:#333; }
+.event-chip.bg-peach{ background:#FFEFE6; color:#7A4F01; }
+
+.period-bar.bg-cyan{ background:#E0F7FA; color:#004080; }
+.period-bar.bg-lime{ background:#F1F8E9; color:#0C511B; }
+.period-bar.bg-slate{ background:#ECEFF1; color:#333; }
+.period-bar.bg-peach{ background:#FFEFE6; color:#7A4F01; }
+
+/* ===== Patch: disable backdrop-filter to avoid delayed paint on Chrome macOS ===== */
+#toolsMenu{backdrop-filter:none !important;}
+.modal-overlay{backdrop-filter:none !important;}
+.ios-backdrop{backdrop-filter:none !important;}
+/* Force compositing for overlays */
+.modal-overlay,.ios-modal,#toolsMenu{transform:translateZ(0);will-change:opacity,transform;}
+
+/* =========================================================
+   ✅ Event Edit Modal – iOS 表单精修（对齐截图）
+   ========================================================= */
+#modal h2{
+  font-size:1.05rem;
+  font-weight:800;
+  margin-bottom:16px;
+}
+#modal .form-group input[type="text"],
+#modal .form-group input[type="email"],
+#modal .form-group input[type="password"],
+#modal .form-group select,
+#modal .time-trigger-btn{
+  height:42px;
+  border-radius:12px;
+  font-size:0.95rem;
+  font-weight:700;
+}
+#modal .time-trigger-btn{
+  font-weight:800;
+  letter-spacing:0.5px;
+}
+#modal .form-row{
+  gap:14px;
+  margin-top:6px;
+}
+#modal .prio-seg{
+  height:42px;
+  padding:3px;
+  gap:3px;
+}
+#modal .prio-opt{
+  font-size:0.78rem;
+  font-weight:800;
+  border-radius:9px;
+}
+#modal .prio-opt.selected{
+  box-shadow:0 1px 3px rgba(0,0,0,0.12);
+}
+#modal .switch-row{
+  height:42px;
+  padding:0;
+  gap:8px;
+}
+#modal .switch-row input{
+  width:16px;
+  height:16px;
+}
+#modal .switch-row span{
+  font-size:0.85rem;
+  font-weight:800;
+}
+#modal .color-row{
+  gap:8px;
+}
+#modal .c-circle{
+  width:24px;
+  height:24px;
+}
+#modal .emoji-grid{
+  grid-template-columns:repeat(8, 1fr);
+  gap:10px;
+}
+#modal .emoji-item{
+  height:34px;
+  border-radius:10px;
+  font-size:17px;
+}
+#modal .modal-btns{
+  padding:12px 20px;
+}
+#modal .modal-btns .btn{
+  height:40px;
+  font-size:0.9rem;
+  border-radius:12px;
+}
+
+/* === PATCH v3-index1-hotfix-ui-align === */
+#modal #timeGrid,
+#modal #rowLocPrio{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:14px;
+}
+
+#modal #timeGrid .time-trigger-btn,
+#modal #rowLocPrio input[type="text"],
+#modal #rowLocPrio .prio-seg{
+  width:100%;
+  box-sizing:border-box;
+}
+
+#modal #rowLocPrio .prio-seg{
+  height:42px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:#EFEFF4;
+  padding:3px;
+}
+
+#modal #rowLocPrio .prio-opt{
+  height:100%;
+}
+
+
+
+/* week-only: allow row to expand / scroll without affecting month */
+.calendar-body.week-mode{ overflow:auto; }
+.calendar-body.week-mode .days-grid{ align-content:start; grid-auto-rows:min-content; }
+</style>
+</head>
+
+<body>
+
+<main>
+  <header>
+    <div class="header-nav">
+      <button class="nav-btn" onclick="nav(-1)">❮</button>
+      <h1 id="headerTitle">...</h1>
+      <button class="nav-btn" onclick="nav(1)">❯</button>
+    </div>
+
+    <div class="header-right">
+      <div class="view-controls">
+        <button class="view-btn active" id="btnMonth" onclick="setView('month')">月</button>
+        <button class="view-btn" id="btnWeek" onclick="setView('week')">週</button>
+      </div>
+      <!-- More menu -->
+      <button class="nav-btn" id="btnMore" title="More">⋯</button>
+    </div>
+  </header>
+
+  <div class="calendar-body" id="calBody">
+    <div class="week-header">
+      <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+    </div>
+    <div class="days-grid" id="grid"></div>
+  </div>
+</main>
+
+<aside>
+  <!-- Search -->
+  <div class="search-wrap">
+    <button class="btn btn-cancel" style="width:100%; border:1px solid #ddd" onclick="openSearch()">
+      🔎 検索
+    </button>
+  </div>
+
+  <!-- Urgent -->
+  <div class="side-module mod-urgent">
+    <div class="module-header">
+      <span>緊急 (Urgent)</span><span>🔥</span>
+    </div>
+    <div class="module-list" id="listUrgent"></div>
+  </div>
+
+  <!-- Important -->
+  <div class="side-module mod-imp">
+    <div class="module-header">
+      <span>重要 (Important)</span><span>⭐️</span>
+    </div>
+    <div class="module-list" id="listImp"></div>
+  </div>
+
+  <!-- Today -->
+  <div class="side-module mod-today">
+    <div class="module-header">
+      <span>今日日程</span><span>📅</span>
+    </div>
+    <div class="module-list" id="listToday"></div>
+  </div>
+</aside>
+
+<!-- Tools Menu -->
+<div id="toolsMenu">
+  <div class="menu-account" id="menuAccountLine">未登录</div>
+  <div class="menu-status" id="menuCloudStatus"></div>
+  <div class="menu-sep"></div>
+
+  <button class="menu-item" data-action="backup">Backup</button>
+  <button class="menu-item" data-action="import">Import</button>
+  <div class="menu-sep"></div>
+
+  <button class="menu-item" id="btnLoginMenu" data-action="login">Login</button>
+  <button class="menu-item" id="btnLogoutMenu" data-action="logout">Logout</button>
+  <div class="menu-sep"></div>
+
+  <button class="menu-item" data-action="cloudBackup">Cloud Backup</button>
+  <button class="menu-item" data-action="cloudRestore">Cloud Restore</button>
+  <div class="menu-sep"></div>
+  <div class="menu-version" id="menuVersion">Version: —</div>
+</div>
+
+<input id="inpJasoFile" type="file" accept=".jaso,application/json" style="display:none" />
+<div id="tooltip"></div>
+
+<!-- Search Modal -->
+<div class="modal-overlay" id="searchModal">
+  <div class="modal" style="width: 420px;">
+    <div class="modal-inner">
+      <h2 style="margin:0 0 16px 0;">検索</h2>
+
+      <div class="form-group">
+        <label>キーワード</label>
+        <input type="text" id="searchQuery" placeholder="タイトル / 場所 を検索" oninput="renderSearchResults()">
+      </div>
+
+      <div class="form-group">
+        <label>結果</label>
+        <div id="searchResults" class="search-results"></div>
+      </div>
+    </div>
+
+    <div class="modal-btns">
+      <button class="btn btn-cancel" onclick="closeSearch()">閉じる</button>
+      <div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Event Edit Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-inner">
+      <h2 id="modalTitle">予定</h2>
+      <input type="hidden" id="evtId"><input type="hidden" id="evtDate">
+
+      <div class="form-group">
+        <label>タイトル</label>
+        <input type="text" id="inpTitle" placeholder="タイトルを入力">
+      </div>
+      <div class="form-group">
+        <label style="display:flex; align-items:center; gap:8px; font-weight:700;">
+          <input type="checkbox" id="chkPrivate">
+          非公開
+        </label>
+      </div>
+
+      <div class="form-row" id="timeGrid">
+        <div class="form-group" id="grpStart">
+          <label>開始</label>
+          <input type="hidden" id="inpStart">
+          <button type="button" class="time-trigger-btn" id="btnStartDisp" onclick="openTimePicker('inpStart', 'btnStartDisp')">--:--</button>
+        </div>
+        <div class="form-group" id="grpEnd">
+          <label>終了</label>
+          <input type="hidden" id="inpEnd">
+          <button type="button" class="time-trigger-btn" id="btnEndDisp" onclick="openTimePicker('inpEnd', 'btnEndDisp')">--:--</button>
+        </div>
+      </div>
+
+      <div class="form-row" id="rowLocPrio">
+        <div class="form-group">
+          <label>場所</label>
+          <input type="text" id="inpLoc" placeholder="場所を入力">
+        </div>
+        <div class="form-group">
+          <label>優先度</label>
+          <div class="prio-seg">
+            <div class="prio-opt" onclick="setFormPrio('urgent')" id="po-urgent">緊急</div>
+            <div class="prio-opt" onclick="setFormPrio('imp')" id="po-imp">重要</div>
+            <div class="prio-opt" onclick="setFormPrio('norm')" id="po-norm">普通</div>
+            <div class="prio-opt" onclick="setFormPrio('done')" id="po-done">完了</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label>繰り返し</label>
+          <select id="selRepeat" onchange="onRepeatChange()">
+            <option value="none">なし</option>
+            <option value="weekly">毎週</option>
+            <option value="monthly">毎月</option>
+            <option value="yearly">毎年</option>
+          </select>
+          <div id="repeatHint" style="margin-top:6px; font-size:0.75rem; color:#8E8E93; display:none;">
+            ※ 選択すると、開始日から1年間分を自動追加
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>期間指定</label>
+          <div class="switch-row">
+            <input type="checkbox" id="chkAllDay" onchange="toggleAllDayUI()">
+            <span>期間指定</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-row" id="grpPeriod" style="display:none;">
+        <div class="form-group">
+          <label>開始日</label>
+          <input type="hidden" id="inpStartDate">
+          <button type="button" class="time-trigger-btn" id="btnStartDate" onclick="openDatePicker('inpStartDate','btnStartDate')">--/--</button>
+        </div>
+        <div class="form-group">
+          <label>終了日</label>
+          <input type="hidden" id="inpEndDate">
+          <button type="button" class="time-trigger-btn" id="btnEndDate" onclick="openDatePicker('inpEndDate','btnEndDate')">--/--</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>背景色</label>
+        <div class="color-row">
+          <div class="c-circle bg-blue" onclick="setFormColor('bg-blue')" id="co-blue"></div>
+          <div class="c-circle bg-green" onclick="setFormColor('bg-green')" id="co-green"></div>
+          <div class="c-circle bg-orange" onclick="setFormColor('bg-orange')" id="co-orange"></div>
+          <div class="c-circle bg-red" onclick="setFormColor('bg-red')" id="co-red"></div>
+          <div class="c-circle bg-purple" onclick="setFormColor('bg-purple')" id="co-purple"></div>
+          <div class="c-circle bg-gray" onclick="setFormColor('bg-gray')" id="co-gray"></div>
+          <div class="c-circle bg-cyan" onclick="setFormColor('bg-cyan')" id="co-cyan"></div>
+          <div class="c-circle bg-lime" onclick="setFormColor('bg-lime')" id="co-lime"></div>
+          <div class="c-circle bg-slate" onclick="setFormColor('bg-slate')" id="co-slate"></div>
+          <div class="c-circle bg-peach" onclick="setFormColor('bg-peach')" id="co-peach"></div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>アイコン</label>
+        <div class="emoji-grid" id="emojiContainer"></div>
+      </div>
+    </div>
+
+    <div class="modal-btns">
+      <button class="btn btn-del" id="btnDel" onclick="delEvent()">削除</button>
+      <div style="display:flex; gap:10px">
+        <button class="btn btn-cancel" onclick="closeModal()">キャンセル</button>
+        <button class="btn btn-save" onclick="saveEvent()">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- iOS Style Time Picker Overlay -->
+<div class="picker-overlay" id="timePickerOverlay">
+  <div class="picker-sheet">
+    <div class="picker-header">
+      <button class="picker-btn-close" onclick="closeTimePicker(false)">キャンセル</button>
+      <span style="font-weight:600">時間を選択</span>
+      <button class="picker-btn-done" onclick="closeTimePicker(true)">完了</button>
+    </div>
+    <div class="picker-wheel-container">
+      <div class="picker-col" id="colHour">
+        <div class="picker-spacer"></div>
+        <div class="picker-spacer"></div>
+      </div>
+
+      <div class="picker-colon">:</div>
+
+      <div class="picker-col" id="colMin">
+        <div class="picker-spacer"></div>
+        <div class="picker-spacer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Auth Modal (Login/Signup) ===== -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal" style="width:420px;">
+    <div class="modal-inner">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <h2 style="margin:0;">ログイン / 登録</h2>
+        <button class="nav-btn" onclick="closeAuth()" title="Close">✕</button>
+      </div>
+
+      <div style="margin-top:14px; display:flex; flex-direction:column; gap:10px;">
+        <button class="btn btn-save" onclick="authGoogle()">Continue with Google</button>
+        <button class="btn btn-cancel" style="border:1px solid #ddd;" onclick="authApple()">Continue with Apple</button>
+      </div>
+
+      <div style="margin:14px 0; display:flex; align-items:center; gap:10px;">
+        <div style="height:1px; background:#E5E5EA; flex:1;"></div>
+        <div style="font-size:0.8rem; color:#8E8E93; font-weight:700;">OR</div>
+        <div style="height:1px; background:#E5E5EA; flex:1;"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Email</label>
+        <input id="authEmail" type="email" placeholder="email@example.com" autocomplete="email" />
+      </div>
+
+      <div class="form-group">
+        <label>Password</label>
+        <input id="authPass" type="password" placeholder="********" autocomplete="current-password" />
+        <div style="margin-top:6px; font-size:0.75rem; color:#8E8E93;">
+          ※ 初回は「登録」、既存なら「ログイン」
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="btn btn-cancel" style="flex:1;" onclick="authEmailLogin()">ログイン</button>
+        <button class="btn btn-save" style="flex:1;" onclick="authEmailSignup()">登録</button>
+      </div>
+
+      <div id="authStatus" style="margin-top:12px; font-size:0.85rem; color:#666;"></div>
+
+      <div style="margin-top:14px; display:flex; justify-content:space-between; align-items:center;">
+        <div id="authUserLine" style="font-size:0.8rem; color:#8E8E93;">未登录</div>
+        <button class="btn btn-del" id="btnLogout" style="display:none;" onclick="authLogout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="modal-btns">
+      <button class="btn btn-cancel" onclick="closeAuth()">閉じる</button>
+      <div></div>
+    </div>
+  </div>
+</div>
+<!-- ===== /Auth Modal ===== -->
+
+<script src="./js/state.js"></script>
+<script src="./js/utils.js"></script>
+<script src="./js/storage.js"></script>
+<script src="./js/picker.js"></script>
+<script src="./js/ui.js"></script>
+<script src="./js/calendar.js"></script>
+<script src="./js/auth.js"></script>
+<script src="./js/main.js"></script>
+
+<!-- ===== Repeat Scope Action Sheet ===== -->
+<div id="scopeSheet" style="
+  position:fixed; inset:0;
+  background:rgba(0,0,0,0.35);
+  backdrop-filter:blur(3px);
+  display:none;
+  align-items:flex-end;
+  justify-content:center;
+  z-index:8000;
+">
+  <div style="
+    width:min(420px, calc(100vw - 24px));
+    margin:0 12px 12px 12px;
+    background:rgba(255,255,255,0.92);
+    border:1px solid rgba(229,229,234,0.9);
+    border-radius:18px;
+    box-shadow:0 25px 60px rgba(0,0,0,0.22);
+    padding:10px;
+  ">
+    <div id="scopeSheetTitle" style="
+      text-align:center;
+      font-weight:800;
+      font-size:0.9rem;
+      color:#666;
+      padding:10px 8px 8px 8px;
+    ">繰り返し予定</div>
+
+    <button id="btnScopeSingle" style="
+      width:100%;
+      border:none;
+      border-radius:14px;
+      padding:14px 12px;
+      font-weight:800;
+      font-size:0.98rem;
+      background:white;
+      color:#1C1C1E;
+      cursor:pointer;
+      margin-top:8px;
+    ">本日程のみ</button>
+
+    <button id="btnScopeFuture" style="
+      width:100%;
+      border:none;
+      border-radius:14px;
+      padding:14px 12px;
+      font-weight:800;
+      font-size:0.98rem;
+      background:white;
+      color:#FF3B30;
+      cursor:pointer;
+      margin-top:8px;
+    ">本日程以降（本日程含む）</button>
+
+    <div style="height:6px;"></div>
+
+    <button id="btnScopeCancel" style="
+      width:100%;
+      border:none;
+      border-radius:14px;
+      padding:14px 12px;
+      font-weight:800;
+      font-size:0.98rem;
+      background:#F2F2F7;
+      color:#444;
+      cursor:pointer;
+      margin-top:8px;
+    ">キャンセル</button>
+  </div>
+</div>
+
+<!-- iOS-style modal container -->
+<div id="iosModal" class="ios-modal" style="display:none">
+  <div class="ios-backdrop"></div>
+  <div class="ios-sheet" role="dialog" aria-modal="true">
+    <div class="ios-title" id="iosTitle"></div>
+    <div class="ios-msg" id="iosMsg"></div>
+    <div class="ios-actions" id="iosActions"></div>
+  </div>
+</div>
+
+<!-- Date Picker Modal (iOS style) -->
+<div id="datePickerModal" class="ios-modal" style="display:none;">
+  <div class="ios-backdrop" onclick="closeDatePicker()"></div>
+  <div class="ios-sheet" style="width:min(420px,calc(100vw - 40px));">
+    <div style="padding:14px 14px 8px; display:flex; align-items:center; justify-content:space-between; gap:10px;">
+      <button class="ios-btn ios-btn-secondary" style="min-width:84px;" onclick="datePickerPrevMonth()">前</button>
+      <div style="font-weight:900;" id="datePickerMonthLabel">----</div>
+      <button class="ios-btn ios-btn-secondary" style="min-width:84px;" onclick="datePickerNextMonth()">次</button>
+    </div>
+    <div style="padding:0 14px 8px;">
+      <div class="dp-dow">
+        <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+      </div>
+      <div class="dp-grid" id="datePickerGrid"></div>
+    </div>
+    <div style="display:flex; gap:10px; padding:10px 14px 14px;">
+      <button class="ios-action" style="flex:1;" onclick="closeDatePicker()">キャンセル</button>
+      <button class="ios-action ios-action-primary" style="flex:1;" onclick="confirmDatePicker()">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- ✅✅✅ 关键修复：接管 toolsMenu 点击（Mac Chrome 立刻弹 Login/Cloud，不再等其它弹窗） -->
+<script>
+(() => {
+  const menu = document.getElementById('toolsMenu');
+  const more = document.getElementById('btnMore');
+  if (!menu || !more) return;
+
+  const showMenu = () => { menu.style.display = 'block'; };
+  const hideMenu = () => { menu.style.display = 'none'; };
+  const toggleMenu = () => { (menu.style.display === 'block') ? hideMenu() : showMenu(); };
+
+  // 兜底：如果别的 js 里调用 toggleToolsMenu，也能工作
+  window.toggleToolsMenu = toggleMenu;
+
+  // 用 mousedown/capture，避免 click 合成/延迟导致“要等别的弹窗才显示”
+  more.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleMenu();
+  }, true);
+
+  more.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleMenu();
+  }, true);
+
+  // 点击菜单外关闭（capture）
+  document.addEventListener('mousedown', () => hideMenu(), true);
+  menu.addEventListener('mousedown', (e) => e.stopPropagation(), true);
+
+  // 关键：先关菜单，再下一帧执行动作（强制浏览器先完成一次绘制/合成）
+  const runAfterMenuClosed = (fn) => {
+    hideMenu();
+    requestAnimationFrame(() => setTimeout(fn, 0));
+  };
+
+  const callIfExists = (name) => {
+    try {
+      if (typeof window[name] === 'function') return window[name]();
+      // 兜底：有些函数可能不是挂在 window 上（不推荐，但保底）
+      const f = (0, eval)(name);
+      if (typeof f === 'function') return f();
+      console.warn('[toolsMenu] function not found:', name);
+    } catch (err) {
+      console.error('[toolsMenu] call failed:', name, err);
+    }
+  };
+
+  // 接管菜单项：用 mousedown/capture 抢先执行，并延后一帧打开弹窗
+  menu.addEventListener('mousedown', (e) => {
+    const btn = e.target.closest('button.menu-item[data-action]');
+    if (!btn) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const act = btn.dataset.action;
+    const map = {
+      backup: () => callIfExists('backupJASO'),
+      import: () => callIfExists('triggerImportJASO'),
+      login: () => callIfExists('openAuth'),
+      logout: () => callIfExists('authLogout'),
+      cloudBackup: () => callIfExists('cloudBackup'),
+      cloudRestore: () => callIfExists('cloudRestore'),
+    };
+
+    const fn = map[act];
+    if (!fn) return console.warn('[toolsMenu] unknown action:', act);
+
+    runAfterMenuClosed(fn);
+  }, true);
+})();
+</script>
+
+<script>window.__BUILD_ID__="202602031147";</script>
+</body>
+</html>
